@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QClaw · 管理后台</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a18; color: #ccc; min-height: 100vh;
+        }
+        /* ===== Header ===== */
+        header {
+            background: #0d0d20; border-bottom: 1px solid #1e1e3a;
+            padding: 0 24px; height: 56px; display: flex; align-items: center;
+            justify-content: space-between; position: sticky; top: 0; z-index: 100;
+        }
+        .h-left { display: flex; align-items: center; gap: 16px; }
+        .h-logo { font-size: 18px; font-weight: 700; background: linear-gradient(135deg, #e94560, #6b4fd8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .h-sub { color: #444; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+        .h-right { display: flex; align-items: center; gap: 12px; }
+        .refresh-btn {
+            background: #13132b; border: 1px solid #1e1e3a; border-radius: 8px;
+            padding: 6px 14px; color: #666; font-size: 12px; cursor: pointer; transition: all 0.2s;
+        }
+        .refresh-btn:hover { border-color: #6b4fd8; color: #a78bfa; }
+        .logout-btn {
+            background: rgba(233,69,96,0.1); border: 1px solid rgba(233,69,96,0.25);
+            border-radius: 8px; padding: 6px 14px; color: #e94560; font-size: 12px; cursor: pointer;
+        }
+        /* ===== Main ===== */
+        main { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+        /* ===== Stats ===== */
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
+        .stat-card {
+            background: #0d0d20; border: 1px solid #1e1e3a; border-radius: 14px;
+            padding: 18px 20px; position: relative; overflow: hidden;
+        }
+        .stat-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, #6b4fd8, #e94560);
+        }
+        .stat-label { font-size: 10px; color: #444; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+        .stat-value { font-size: 28px; font-weight: 700; color: #eee; }
+        .stat-value.purple { color: #a78bfa; }
+        .stat-value.red { color: #e94560; }
+        .stat-value.green { color: #4ade80; }
+        .stat-sub { font-size: 11px; color: #444; margin-top: 4px; }
+        .last-refresh { font-size: 10px; color: #333; text-align: right; }
+
+        /* ===== Search ===== */
+        .toolbar { display: flex; gap: 10px; margin-bottom: 16px; align-items: center; }
+        .search-input {
+            flex: 1; background: #0d0d20; border: 1px solid #1e1e3a; border-radius: 10px;
+            padding: 10px 14px; color: #eee; font-size: 13px; outline: none;
+        }
+        .search-input:focus { border-color: #6b4fd8; }
+        .page-info { color: #444; font-size: 12px; white-space: nowrap; }
+
+        /* ===== Table ===== */
+        .table-wrap { background: #0d0d20; border: 1px solid #1e1e3a; border-radius: 14px; overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            background: #0f0f22; color: #444; font-size: 10px; text-transform: uppercase;
+            letter-spacing: 1px; padding: 12px 14px; text-align: left;
+            border-bottom: 1px solid #1e1e3a; cursor: pointer; user-select: none; white-space: nowrap;
+        }
+        th:hover { color: #a78bfa; }
+        th .sort { color: #6b4fd8; margin-left: 4px; }
+        td { padding: 11px 14px; font-size: 12px; border-bottom: 1px solid #14142a; color: #888; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #13132b; }
+        .addr { font-family: monospace; color: #4cc9f0; cursor: pointer; }
+        .addr:hover { color: #a78bfa; text-decoration: underline; }
+        .badge { display: inline-block; background: rgba(74,222,128,0.1); color: #4ade80; border-radius: 4px; padding: 2px 7px; font-size: 10px; }
+        .num { color: #a78bfa; font-weight: 600; }
+        .time { color: #555; font-size: 11px; }
+
+        /* ===== Pagination ===== */
+        .pagination { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 16px; }
+        .pg {
+            background: #0d0d20; border: 1px solid #1e1e3a; border-radius: 8px;
+            padding: 6px 12px; color: #666; font-size: 12px; cursor: pointer;
+        }
+        .pg:hover { border-color: #6b4fd8; color: #a78bfa; }
+        .pg.active { background: #6b4fd8; border-color: #6b4fd8; color: #fff; }
+        .pg:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        /* ===== Modal ===== */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 200; display: none; padding: 16px;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #13132b; border: 1px solid rgba(107,79,216,0.25);
+            border-radius: 16px; width: 100%; max-width: 600px; max-height: 85vh;
+            overflow-y: auto; box-shadow: 0 24px 80px rgba(0,0,0,0.8);
+        }
+        .modal-head {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 20px 24px; border-bottom: 1px solid #1e1e3a; position: sticky; top: 0;
+            background: #13132b; border-radius: 16px 16px 0 0;
+        }
+        .modal-title { font-size: 15px; font-weight: 600; color: #eee; }
+        .modal-close {
+            background: none; border: none; color: #444; font-size: 22px; cursor: pointer; line-height: 1;
+        }
+        .modal-close:hover { color: #e94560; }
+        .modal-body { padding: 20px 24px; }
+
+        .user-info { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+        .info-box { background: #0d0d20; border-radius: 10px; padding: 14px; text-align: center; }
+        .info-box .l { font-size: 10px; color: #444; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+        .info-box .v { font-size: 22px; font-weight: 700; color: #a78bfa; }
+
+        .tree-section { margin-top: 16px; }
+        .tree-title { font-size: 11px; color: #444; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #1e1e3a; }
+        .tree-item { display: flex; align-items: center; gap: 8px; padding: 7px 0; font-size: 12px; color: #666; border-bottom: 1px solid #14142a; }
+        .tree-item:last-child { border-bottom: none; }
+        .tree-chain { color: #333; font-size: 10px; margin-right: 4px; }
+        .tree-addr { font-family: monospace; color: #4cc9f0; cursor: pointer; }
+        .tree-addr:hover { color: #a78bfa; text-decoration: underline; }
+        .tree-time { color: #444; font-size: 10px; margin-left: auto; }
+        .upstream-chain { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+        .chain-link { font-family: monospace; color: #4cc9f0; cursor: pointer; }
+        .chain-link:hover { color: #a78bfa; text-decoration: underline; }
+        .chain-arrow { color: #333; }
+        .no-data { color: #333; font-size: 12px; text-align: center; padding: 16px; }
+
+        /* ===== Loading ===== */
+        .loading-overlay { position: fixed; inset: 0; background: rgba(10,10,24,0.85); display: flex; align-items: center; justify-content: center; z-index: 300; }
+        .spinner { width: 40px; height: 40px; border: 3px solid #1e1e3a; border-top-color: #6b4fd8; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loading">
+    <div class="spinner"></div>
+</div>
+
+<!-- Header -->
+<header>
+    <div class="h-left">
+        <span class="h-logo">QClaw</span>
+        <span class="h-sub">管理后台</span>
+    </div>
+    <div class="h-right">
+        <button class="refresh-btn" onclick="doRefresh()">🔄 刷新数据</button>
+        <button class="logout-btn" onclick="logout()">退出登录</button>
+    </div>
+</header>
+
+<!-- Main -->
+<main>
+
+    <!-- Stats Cards -->
+    <div class="stats">
+        <div class="stat-card">
+            <div class="stat-label">总领取人数</div>
+            <div class="stat-value" id="s-total">—</div>
+            <div class="stat-sub">已成功领取的用户</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">总邀请数</div>
+            <div class="stat-value purple" id="s-invites">—</div>
+            <div class="stat-sub">通过邀请关系领取的用户</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">TOP 1 邀请人</div>
+            <div class="stat-value red" id="s-top1">—</div>
+            <div class="stat-sub" id="s-top1sub">全层邀请人数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">最后刷新</div>
+            <div class="stat-value green" id="s-refresh" style="font-size:14px;padding-top:8px">—</div>
+            <div class="stat-sub">自动刷新间隔 5 分钟</div>
+        </div>
+    </div>
+
+    <!-- Top 10 Leaderboard -->
+    <div style="background:#0d0d20;border:1px solid #1e1e3a;border-radius:14px;padding:18px 20px;margin-bottom:20px;">
+        <div style="font-size:11px;color:#444;text-transform:uppercase;letter-spacing:1px;margin-bottom:14px;">🏆 邀请排行榜 TOP 10</div>
+        <div id="leaderboard" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;"></div>
+    </div>
+
+    <!-- Search + Table -->
+    <div class="toolbar">
+        <input type="text" class="search-input" id="search" placeholder="🔍 搜索钱包地址或邀请人地址..." oninput="debounceSearch()">
+        <span class="page-info" id="pageInfo"></span>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th onclick="sort('addr')">钱包地址 <span class="sort">↕</span></th>
+                    <th onclick="sort('ref')">邀请人 <span class="sort">↕</span></th>
+                    <th onclick="sort('time')">领取时间 <span class="sort">↕</span></th>
+                    <th onclick="sort('direct')">直接邀请 <span class="sort">↕</span></th>
+                    <th onclick="sort('all')">全层邀请 <span class="sort">↕</span></th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+        </table>
+    </div>
+
+    <div class="pagination" id="pagination"></div>
+
+</main>
+
+<!-- User Detail Modal -->
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+        <div class="modal-head">
+            <span class="modal-title" id="modalTitle">用户详情</span>
+            <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+    </div>
+</div>
+
+<script>
+// ==================== State ====================
+let token = localStorage.getItem('qclaw_admin_token');
+if (!token) location.href = '/login.html';
+
+const headers = () => ({ 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' });
+
+let currentPage = 1;
+let currentSort = 'time';
+let currentOrder = 'desc';
+let currentSearch = '';
+let totalPages = 1;
+let searchTimer = null;
+
+// ==================== Auth ====================
+async function checkAuth() {
+    try {
+        const r = await fetch('/api/stats', { headers: headers() });
+        if (r.status === 401) { localStorage.removeItem('qclaw_admin_token'); location.href = '/login.html'; return false; }
+        return true;
+    } catch { return false; }
+}
+
+async function logout() {
+    await fetch('/api/logout', { method: 'POST', headers: headers() });
+    localStorage.removeItem('qclaw_admin_token');
+    location.href = '/login.html';
+}
+
+// ==================== Load ====================
+async function load() {
+    showLoading(true);
+    try {
+        const [statsR, claimsR] = await Promise.all([
+            fetch('/api/stats', { headers: headers() }),
+            fetch(`/api/claims?page=${currentPage}&limit=50&search=${encodeURIComponent(currentSearch)}&sort=${currentSort}&order=${currentOrder}`, { headers: headers() })
+        ]);
+
+        if (statsR.status === 401) { logout(); return; }
+
+        const stats = await statsR.json();
+        const claims = await claimsR.json();
+
+        renderStats(stats);
+        renderTable(claims.list);
+        renderPagination(claims);
+        totalPages = claims.pages;
+    } catch (e) {
+        console.error(e);
+    }
+    showLoading(false);
+}
+
+function renderStats(s) {
+    document.getElementById('s-total').textContent = s.totalUsers ?? '—';
+    document.getElementById('s-invites').textContent = s.totalInvites ?? '—';
+    if (s.lastRefresh) {
+        const d = new Date(s.lastRefresh);
+        document.getElementById('s-refresh').textContent = d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    if (s.topInviters && s.topInviters.length > 0) {
+        const top = s.topInviters[0];
+        document.getElementById('s-top1').textContent = shortAddr(top.addr);
+        document.getElementById('s-top1sub').textContent = top.all + ' 人全层邀请';
+    }
+    // Leaderboard
+    const lb = document.getElementById('leaderboard');
+    if (s.topInviters && s.topInviters.length > 0) {
+        lb.innerHTML = s.topInviters.map((t, i) => `
+            <div style="background:#0f0f22;border:1px solid #1e1e3a;border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;cursor:pointer" onclick="showUser('${t.addr}')">
+                <span style="font-size:20px;font-weight:700;color:${i===0?'#facc15':i===1?'#94a3b8':i===2?'#cd7c2f':'#333'}">${i + 1}</span>
+                <div style="flex:1;min-width:0">
+                    <div style="font-family:monospace;color:#4cc9f0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.addr}</div>
+                    <div style="font-size:10px;color:#444;margin-top:2px">直接 ${t.direct} · 全层 ${t.all}</div>
+                </div>
+            </div>
+        `).join('');
+    } else {
+        lb.innerHTML = '<div style="color:#333;font-size:13px">暂无数据</div>';
+    }
+}
+
+function renderTable(list) {
+    const tbody = document.getElementById('tbody');
+    if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#333;padding:32px">暂无数据</td></tr>';
+        return;
+    }
+    tbody.innerHTML = list.map(c => `
+        <tr>
+            <td><span class="addr" onclick="showUser('${c.addr}')">${shortAddr(c.addr)}</span></td>
+            <td>${c.ref ? `<span class="addr" onclick="showUser('${c.ref}')">${shortAddr(c.ref)}</span>` : '<span style="color:#333">—</span>'}</td>
+            <td class="time">${fmtTime(c.time)}</td>
+            <td class="num">${c.direct}</td>
+            <td class="num">${c.all}</td>
+            <td><span class="addr" onclick="showUser('${c.addr}')" style="font-size:11px;color:#6b4fd8">查看详情</span></td>
+        </tr>
+    `).join('');
+}
+
+function renderPagination(claims) {
+    document.getElementById('pageInfo').textContent = `共 ${claims.total} 条，第 ${claims.page}/${claims.pages} 页`;
+    const pg = document.getElementById('pagination');
+    let html = `<button class="pg" onclick="goPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}>‹ 上一页</button>`;
+    const maxBtns = 5;
+    let start = Math.max(1, currentPage - Math.floor(maxBtns / 2));
+    let end = Math.min(totalPages, start + maxBtns - 1);
+    if (end - start < maxBtns - 1) start = Math.max(1, end - maxBtns + 1);
+    for (let i = start; i <= end; i++) {
+        html += `<button class="pg ${i === currentPage ? 'active' : ''}" onclick="goPage(${i})">${i}</button>`;
+    }
+    html += `<button class="pg" onclick="goPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}>下一页 ›</button>`;
+    pg.innerHTML = html;
+}
+
+// ==================== User Detail ====================
+async function showUser(addr) {
+    const modal = document.getElementById('modal');
+    document.getElementById('modalTitle').textContent = '用户详情';
+    document.getElementById('modalBody').innerHTML = '<div style="text-align:center;padding:32px;color:#444">加载中...</div>';
+    modal.classList.add('show');
+
+    try {
+        const r = await fetch(`/api/user/${encodeURIComponent(addr)}`, { headers: headers() });
+        const u = await r.json();
+        const fmt = t => t ? new Date(t).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+
+        let upstreamHtml = '';
+        if (u.upstream && u.upstream.length > 0) {
+            upstreamHtml = u.upstream.map((a, i) =>
+                `<span class="chain-link" onclick="showUser('${a}')">${shortAddr(a)}</span>${i < u.upstream.length - 1 ? '<span class="chain-arrow">→</span>' : ''}`
+            ).join('');
+        } else {
+            upstreamHtml = '<span style="color:#333">无（根用户）</span>';
+        }
+
+        function renderTree(items, depth = 0) {
+            return items.map(item => {
+                const indent = depth * 16;
+                const hasChildren = item.children && item.children.length > 0;
+                return `
+                    <div style="padding-left:${indent}px">
+                        <div class="tree-item">
+                            <span style="color:#333;font-size:10px;">${hasChildren ? '📂' : '📄'}</span>
+                            <span class="tree-addr" onclick="showUser('${item.addr}')">${shortAddr(item.addr)}</span>
+                            <span class="tree-time">${fmt(item.time)}</span>
+                        </div>
+                        ${hasChildren ? renderTree(item.children, depth + 1) : ''}
+                    </div>`;
+            }).join('');
+        }
+
+        const downstreamHtml = (u.downstream && u.downstream.length > 0)
+            ? renderTree(u.downstream)
+            : '<div class="no-data">暂无下游邀请</div>';
+
+        document.getElementById('modalBody').innerHTML = `
+            <div class="user-info">
+                <div class="info-box">
+                    <div class="l">钱包地址</div>
+                    <div class="v" style="font-size:11px;font-family:monospace;color:#4cc9f0;word-break:break-all">${u.addr}</div>
+                </div>
+                <div class="info-box">
+                    <div class="l">直接邀请</div>
+                    <div class="v">${u.direct}</div>
+                </div>
+                <div class="info-box">
+                    <div class="l">全层邀请</div>
+                    <div class="v">${u.all}</div>
+                </div>
+            </div>
+
+            <div style="background:#0d0d20;border-radius:10px;padding:14px;margin-bottom:16px;font-size:12px">
+                <div style="color:#444;margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;font-size:10px">邀请人（上游链路）</div>
+                <div class="upstream-chain">
+                    ${u.ref ? `<span class="chain-link" onclick="showUser('${u.ref}')">${shortAddr(u.ref)}</span>` : '<span style="color:#333">无（根用户）</span>'}
+                </div>
+            </div>
+
+            <div style="background:#0d0d20;border-radius:10px;padding:14px;font-size:12px">
+                <div style="color:#444;margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;font-size:10px">我的上游链</div>
+                ${upstreamHtml ? `<div style="margin-bottom:8px;font-size:11px;color:#333">${upstreamHtml}</div>` : ''}
+                <div style="margin-top:12px;color:#444;margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;font-size:10px">我邀请的人（下游树）</div>
+                ${downstreamHtml}
+            </div>
+
+            <div style="margin-top:14px;font-size:11px;color:#333;text-align:right">领取时间: ${fmt(u.time)}</div>
+        `;
+    } catch (e) {
+        document.getElementById('modalBody').innerHTML = '<div style="color:#f87171;text-align:center;padding:24px">加载失败: ' + e.message + '</div>';
+    }
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+// ==================== Actions ====================
+function goPage(p) { currentPage = p; load(); }
+function sort(col) {
+    if (currentSort === col) currentOrder = currentOrder === 'asc' ? 'desc' : 'asc';
+    else { currentSort = col; currentOrder = 'desc'; }
+    currentPage = 1; load();
+}
+function debounceSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { currentSearch = document.getElementById('search').value; currentPage = 1; load(); }, 400);
+}
+async function doRefresh() {
+    showLoading(true);
+    try {
+        await fetch('/api/refresh', { method: 'POST', headers: headers() });
+        await load();
+    } finally { showLoading(false); }
+}
+function showLoading(v) { document.getElementById('loading').style.display = v ? 'flex' : 'none'; }
+
+// ==================== Utils ====================
+function shortAddr(addr) {
+    if (!addr || addr === '无') return '—';
+    return addr.slice(0, 8) + '...' + addr.slice(-6);
+}
+function fmtTime(t) {
+    if (!t) return '—';
+    return new Date(t).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+// ==================== Boot ====================
+(async () => {
+    if (await checkAuth()) {
+        showLoading(false);
+        load();
+        // Auto-refresh every 30s
+        setInterval(load, 30000);
+    } else {
+        location.href = '/login.html';
+    }
+})();
+</script>
+</body>
+</html>

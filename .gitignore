@@ -1,0 +1,7 @@
+node_modules/
+config.json
+*.log
+*.exe
+tunnel.log
+*.bak
+.DS_Store

@@ -1,0 +1,30 @@
+# render.yaml — QClaw Admin Panel
+# Render Blueprint: https://render.com/docs/blueprint-spec
+databases: []
+
+services:
+  - type: web
+    name: qclaw-admin
+    env: node
+    region: singapore
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/stats
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_OWNER
+        value: qclawofficial
+      - key: GITHUB_REPO
+        value: qclaw
+      - key: GITHUB_CLAIMS_DIR
+        value: claims
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
